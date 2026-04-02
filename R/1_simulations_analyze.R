@@ -19,7 +19,7 @@ library(rpart)
 library(rpart.plot)
 library(DALEX)
 
-load("./inference.RData")
+load("./inference_01_04_2026.RData")
 
 m <- length(unique(timeseries$ID))
 
@@ -61,6 +61,8 @@ lconverge$sdlnq <- factor(lconverge$sdlnq)
 lconverge$sdlnp <- factor(lconverge$sdlnp)
 
 oconv <- aggregate(value ~ method, sum, data = lconverge)
+oconv$percent_converge <- 1 - oconv$value / nrow(sim_df)
+
 
 ## factors incluencing convergence
 rtree <-  rpart(value ~ method + factor(h) + factor(n) + factor(sde) +
@@ -80,7 +82,8 @@ explainer_rt <- explain(model = rtree,
 
 vip_converge <- model_parts(explainer = explainer_rt, 
                             loss_function = loss_root_mean_square,
-                            B = 100)
+                            B = 100,
+                            keep_raw_results = TRUE)
 
 yrange <- range(rtree$frame$yval)
 
@@ -90,9 +93,24 @@ cols <- greys(100)
 
 col_index<-cut(rtree$frame$yval, breaks)
 
-## plot
-pdf("../tex/figures/FigS1_convergence_tree.pdf", height = 7, width = 8)
-print(plot(vip_converge))
+## plotting function for variable importance
+plot_vip <- function(var_imp, label){
+    full_model_dropout <- mean(var_imp$dropout_loss[var_imp$variable == "_full_model_"])
+    tmp <- subset(var_imp, !variable %in% c("_baseline_", "_full_model_"))
+    p <- ggplot(tmp, aes(x = dropout_loss, 
+                             y = reorder(variable, dropout_loss))) +
+        geom_boxplot(alpha = 0.7, outlier.size = 1, fill = "cornflowerblue", notch = TRUE) +
+        geom_vline(xintercept = full_model_dropout, linetype = "dotted") +
+        theme_minimal() +
+        labs(title = label[1],
+             subtitle = label[2],
+             x = "Root mean square error (RMSE) loss after permutations",
+             y = NULL)
+    return(p)
+}
+
+pdf("../../../tex/Ecology/draft1/figures/FigS1_convergence_tree.pdf", height = 7, width = 8)
+print(plot_vip(vip_converge, label = c("Feature Importance", "Convergence tree")))
 prp(rtree, box.col = cols[col_index], faclen=0, varlen=0, do.par=FALSE, left=T, type=4, clip.right.labs=FALSE)
 dev.off()
 
@@ -188,7 +206,7 @@ for(method in c("ekf", "tmb", "bssm")){
             ylab(paste(toupper(method), toupper(ic), "selected model")) +
             ggtitle(paste("80 year timeseries", toupper(method), toupper(ic)))
         ## plot to file
-        pdf(paste0(paste("../tex/figures/model_selection", method, ic, sep = "_"), ".pdf"), height = 12, width = 8)
+        pdf(paste0(paste("../../../tex/Ecology/draft1/figures/model_selection", method, ic, sep = "_"), ".pdf"), height = 12, width = 8)
         print(p40)
         print(p80)
         dev.off()
@@ -215,20 +233,20 @@ rtree <-  rpart(correct ~ method + factor(h) + factor(n) + factor(sde) +
                 data = aic_dic, control = rpart.control(cp = 0.01))
 
 ## perumatation based variable importance
-library(DALEX)
+##library(DALEX)
 
-model_vars <- c("h", "n", "sde", "sdlnq", "sdlnp", "contrast", "method", "ic")
+model_vars <- c("h", "n", "sde", "sdlnq", "sdlnp", "contrast", "method")
 
 explainer_rt <- explain(model = rtree, 
                         data = aic_dic[, model_vars], 
                         y = aic_dic$correct, 
                         label = "True model recovery tree")
 
-vip_converge <- model_parts(explainer = explainer_rt, 
+vip_true <- model_parts(explainer = explainer_rt, 
                             loss_function = loss_root_mean_square,
                             B = 100)
 
-plot(vip_converge)
+##plot(vip_true)
 
 yrange <- range(rtree$frame$yval)
 
@@ -238,8 +256,8 @@ cols <- greys(100)
 
 col_index<-cut(rtree$frame$yval, breaks)
 
-pdf("../tex/figures/FigS2_true_model_recovery.pdf", height = 7, width = 8)
-print(plot(vip_converge))
+pdf("../../../tex/Ecology/draft1/figures/FigS2_true_model_recovery.pdf", height = 7, width = 8)
+print(plot_vip(vip_true, label = c("Feature Importance", "True model recovery tree")))
 prp(rtree, box.col = cols[col_index], faclen=0, varlen=0, do.par=FALSE, left=T, type=4, clip.right.labs=FALSE)
 dev.off()
 
@@ -307,7 +325,7 @@ aic_dic$method_ic <- with(aic_dic, paste(method, ic, sep = "-"))
 
 aic_dic$method_ic <- factor(aic_dic$method_ic, levels = c("eKF-AIC", "BSSM-DIC", "TMB-AIC"))
 
-pdf("../tex/figures/true_model_recovery_summary.pdf", height = 8, width = 6)
+pdf("../../../tex/Ecology/draft1/figures/true_model_recovery_summary.pdf", height = 8, width = 6)
 ggplot(aic_dic, aes(x = contrast, y = correct, colour = factor(method_ic), group = method_ic)) +
     geom_line() +
     ##geom_point(size = 3) +
@@ -355,7 +373,7 @@ for(pari in c("q", "p")){
 
 ex <- subset(timeseries, ID %in% ex_ids)
 
-pdf("../tex/figures/Fig4_simulation_example.pdf", height = 9, width = 9)
+pdf("../../../tex/Ecology/draft1/figures/Fig4_simulation_example.pdf", height = 9, width = 9)
 par(mfrow = c(4, 4), oma = c(2, 2, 4, 1), mar = c(2, 2, 1, 1))
 for(i in 1:length(ex_ids)){
     dat <- subset(timeseries, ID == ex_ids[i])
@@ -502,7 +520,7 @@ pms <- c("rbias", "rmae", "rrmse")
 
 perf_nona$contrast <- as.factor(perf_nona$contrast)
 
-pdf("../tex/figures/FigS2_performance_metrics.pdf", height = 7, width = 8)
+pdf("../../../tex/Ecology/draft1/figures/FigS2_performance_metrics.pdf", height = 7, width = 8)
 for(pm in pms){
     f <- as.formula(paste(pm, "h + sdlnq + sdlnp + sde + contrast + method + n", sep = "~"))
     for(parj in c("q", "p")){ ## problem with R0
@@ -532,7 +550,8 @@ for(pm in pms){
                                     loss_function = loss_root_mean_square,
                                     B = 100)
         ##
-        print(plot(vip_converge))
+        ##print(plot(vip_converge))
+        print(plot_vip(vip_converge, label = c(paste(pm, parj), "")))
         ##
         if(pm == "rbias"){
             breaks<-seq(-1.1 * max(abs(rprune$frame$yval)), 1.1 * max(abs(rprune$frame$yval)), length=101)    
@@ -565,7 +584,7 @@ perf_nona$Method[perf_nona$method == "bssm"] <- "BSSM"
 
 perf_nona$Method <- factor(perf_nona$Method, levels = c("eKF", "BSSM", "TMB"))
 
-pdf("../tex/figures/Fig5_rerror_boxplots.pdf", height = 10, width = 8)
+pdf("../../../tex/Ecology/draft1/figures/Fig5_rerror_boxplots.pdf", height = 10, width = 8)
 ggplot(perf_nona, aes(x = factor(sdlnq), y = rbias, fill = Method)) +
     geom_boxplot(outliers = FALSE, size = 0.3) +
     facet_grid(par + h ~ contrast, scales = "free_y", labeller = "label_both") +
@@ -620,7 +639,7 @@ library(xtable)
 
 qtab <- xtable(perf_summary_q)
 
-print.xtable(qtab, file = "../tex/tables/simulation_performance_q.tex", include.rownames = FALSE)
+print.xtable(qtab, file = "../../../tex/Ecology/draft1/tables/simulation_performance_q.tex", include.rownames = FALSE)
 
 ## p
 perf_summary_p <- cast(subset(perf_nona_long[, vars2keep], par == "p"),
@@ -647,7 +666,7 @@ perf_summary_p$h0 <- perf_summary_p$contrast0 <- perf_summary_p$sde0 <- NULL
 
 ptab <- xtable(perf_summary_p)
 
-print.xtable(ptab, file = "../tex/tables/simulation_performance_p.tex", include.rownames = FALSE)
+print.xtable(ptab, file = "../../../tex/Ecology/draft1/tables/simulation_performance_p.tex", include.rownames = FALSE)
 
 
 ## collapse across variances
@@ -668,7 +687,7 @@ overall_long <- rbind(overall_q_long, overall_p_long)
 
 overall_long$par <- factor(overall_long$par, levels = c("q", "p"))
 
-pdf("../tex/figures/rerror_summary.pdf", height = 8, width = 6)
+pdf("../../../tex/Ecology/draft1/figures/rerror_summary.pdf", height = 8, width = 6)
 ggplot(overall_long, aes(x = h, y = value, fill = variable)) +
     geom_point(pch = 21, size = 3) +
     scale_fill_manual(values = c("lightgrey", "white", "darkgrey")) +
@@ -676,4 +695,3 @@ ggplot(overall_long, aes(x = h, y = value, fill = variable)) +
     geom_hline(yintercept = 0, lty = 2) +
     theme(legend.position = "bottom")
 dev.off()
-k

@@ -26,5 +26,6 @@ Type objective_function<Type>::operator() () {
     yhat[i] = -log(a + b/ssb[i]);
     nll -= dnorm(y[i], yhat[i], sde, true);
   }
+  ADREPORT(yhat);
   return nll;
 }

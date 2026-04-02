@@ -1,7 +1,10 @@
 ##--------------------------
 ## Simulated data and fits 
 ## CM: 9/9/24
-##
+## 25-Feb-2026 updated to run on latest code
+## to-do: email Ecology
+## change out all bssm models as in test.R
+## check if there is something wrong with how bssm is estimating pt
 ##--------------------------
 
 library(ggplot2); theme_set(theme_bw())
@@ -38,13 +41,12 @@ scen$tau <- 1
 expand.grid.df <- function(...) Reduce(function(...) merge(..., by=NULL), list(...))
 
 ## 50 iterations per scenario
+## run 5 just to check
 niter <- 50
 sim_df <- expand.grid.df(scen,
                          expand.grid(
                              fec_true = 100, ## fecundity
                              sde = c(0.2, 0.4),
-                             ##sdlnsar = c(0, 0, 0.1, 0.2), ## sd of ln slope @ origin
-                             ##sdlnR0 = c(0, 0, 0.1, 0.2), ## sd of ln max recruit
                              sdlnq = c(0, 0.1, 0.2),
                              sdlnp = c(0, 0.1, 0.2),
                              contrast = c("lower", "upper", "full"),
@@ -61,6 +63,7 @@ sim_list <- list()
 for(i in 1:nrow(sim_df)){
     print(i)
     pars <- sim_df[i,]
+    set.seed(pars$iter)
     ## fecundity
     fec <- pars$fec_true
     ## age at recruitment
@@ -89,11 +92,11 @@ for(i in 1:nrow(sim_df)){
     lnp0 <- log(p)
     ##
     ## process deviations
-    eta_lnq <- rnorm(n, 0, sdlnq)
-    eta_lnp <- rnorm(n, 0, sdlnp)
-    ## time-varying pars
-    lnqt <- lnq0 + cumsum(eta_lnq)
-    lnpt <- lnp0 + cumsum(eta_lnp)
+    eta_lnq <- cumsum(rnorm(n, 0, sdlnq))
+    eta_lnp <- cumsum(rnorm(n, 0, sdlnp))
+    ## time-varying pars - centred on lnq0 or lnp0
+    lnqt <- lnq0 + (eta_lnq - mean(eta_lnq)) 
+    lnpt <- lnp0 + (eta_lnp - mean(eta_lnp))
     ##
     qt <- exp(lnqt)
     pt <- exp(lnpt)
@@ -137,7 +140,7 @@ timeseries <- do.call(rbind, sim_list)
 library(viridis)
 
 ## visualise
-pdf("../tex/figures/sr_sim_visualisation_new.pdf", height = 6, width = 9)
+pdf("../../../tex/Ecology/draft1/figures/sr_sim_visualisation_new.pdf", height = 6, width = 9)
 for(j in h){
     for(i in c(0.2, 0.4)){
         ##p <- ggplot(subset(timeseries, h == j & iter == 1 & sde == i & n == 40),
@@ -156,7 +159,6 @@ for(j in h){
 }
 dev.off()
 
-
 ##------------
 ## ESTIMATION
 ##------------
@@ -167,20 +169,18 @@ source("utils.R")
 library(bssm)
 library(dplyr)
 library(diagis)
+##library(ppm)
 
 ## create shared library for BSSM fit 
-Rcpp::sourceCpp("bh_bssm_new.cpp")
+Rcpp::sourceCpp("ppm_bssm.cpp")
 pntrs <- create_xptrs()
-
 
 ## containers for results
 m <- nrow(sim_df)
 
-names_df <- expand.grid(c("q", "p"), c("hat_ekf", "lwr_ekf", "upr_ekf",
-                                       "hat_tmb", "lwr_tmb", "upr_tmb",
-                                       "hat_psiAPF", "lwr_psiAPF", "upr_psiAPF"))
+names_df <- expand.grid(c("q", "p"), c("hat_ekf", "hat_tmb", "hat_bssm"))
 
-names_df <- expand.grid(c("q", "p"), c("hat_ekf", "hat_tmb","hat_bssm"))
+##names_df <- expand.grid(c("q", "p"), c("hat_ekf", "hat_tmb","hat_bssm"))
 
 new_names <- apply(names_df, 1, paste, collapse = "")
 
@@ -199,14 +199,19 @@ names <- rbind(names,
 sim_df[, apply(names, 1, paste, collapse = "_")] <- NA
 
 ## variables to remove at end of each iteration
-vars2remove <- c("dat", "fec0", "starts", "mod", "build", "f0", "f1", "f2", "ic_idx", "best", "smooth0", "smooth1", "smooth2", "smooth", "initial_theta", "known_params", "known_tv_params", "model", "mcmc_static", "dic", "mcmc_qvary", "states1", "mcmc_pvary", "states2", "states", "s", "r", "year", "n", "tau", "obj0", "opt0", "srep", "srep_df0", "obj1", "opt1", "srep_df1", "obj2", "opt2", "srep_df2")
+vars2remove <- c("dat", "fec0", "starts", "mod", "build", "f0", "f1", "f2", "ic_idx", "best", "smooth0", "smooth1", "smooth2", "smooth", "initial_theta_static", "initial_theta_qvary", "initial_theta_pvary", "known_params_static", "known_params_q_or_p_vary", "known_tv_params", "model", "mcmc_static", "dic", "mcmc_qvary", "states1", "mcmc_pvary", "states2", "states", "s", "r", "year", "n", "tau", "obj0", "opt0", "srep", "srep_df0", "obj1", "opt1", "srep_df1", "obj2", "opt2", "srep_df2")
 
 ## track progress in a file
 cat("", file = "progress.txt")
 
 time0 <- Sys.time()
 
+## prior on sd of initial log state ekf and bssm
+prior_sd <- 1
+## variance of proposal distribution
+S_diag <- 0.1
 for(j in 1:m){
+    set.seed(j)
     print(j)
     ##
     idx <- which(timeseries$ID == j)
@@ -217,36 +222,39 @@ for(j in 1:m){
     ## pretend fec known
     fec0 <- unique(dat$fec_true)
     tau <- dat$tau[1]
-    starts <- get_start(dat, fec0, tau = tau)
+    starts <- try(get_start(s = dat$SSB, r = dat$Recruits, fec = fec0, ager = tau, srmodel = "bevholt"), silent = TRUE)
+    if(class(starts) == "try-error") next
+    ## with(dat, plot(SSB, r, xlim = c(0, max(SSB)), ylim = c(0, max(r))))
+    ## curve(1/(starts["alpha0"] + starts["beta0"]/x), add = TRUE)
+    sd0e <- 0.2 ## starting value for observation error
+    sd0p <- 0.2 ## starting value for process error
     ##~~~~~~~~~~~~~
     ## eKF fits
     ##~~~~~~~~~~~~~
-    ## with(dat, plot(SSB, r, xlim = c(0, max(SSB)), ylim = c(0, max(r))))
-    ## curve(1/(starts["a0"] + starts["b0"]/x), add = TRUE)
     ##--------------
     ## STATIC MODEL
     ##--------------
-    mod <- list(H = matrix(starts["sd0"]^2),
+    mod <- list(H = matrix(sd0e^2),
                 T = diag(2),
-                ##Q = diag(c(starts["sd0"]^2, 0)),
-                Q = diag(rep(starts["sd0"]^2, 2)),
-                a0 = c(starts["lnq0"], starts["lnp0"]),
-                P0 = diag(2) * 1e7)
+                Q = diag(2),
+                a0 = c(log(starts["q0"]), log(starts["p0"])),
+                P0 = diag(2) * prior_sd) ## initialisation variance smaller than linear due exp(exp(lnq))
     ## build function
     ## no process variation
     build <- function(theta, mod){
-        mod$Q[1,1] <- 0 
-        mod$Q[2,2] <- 0 
+        mod$Q[1,1] <- 1e-8
+        mod$Q[2,2] <- 1e-8
         mod$H[1,1] <- exp(theta[1])^2
         return(mod)
     }
     ## fit
     f0 <- try(optim(
-        par = rep(log(starts["sd0"]), 1),
+        par = log(sd0e),
         fn = nll_ekf,
         fec = fec0,
         mod = mod,
         data = dat,
+        tau = tau,
         control = list(maxit = 1e3),
         method = "BFGS"),
         silent = TRUE)
@@ -256,7 +264,7 @@ for(j in 1:m){
             sim_df$ekf_bic_static[j] <- 2 * f0$value + log(nrow(dat)) * 3
             ## smoothed states
             mod_hat <- build(f0$par, mod)
-            filt <- bh_ekf(mod = mod_hat, fec0, data = dat)
+            filt <- bh_ekf(mod = mod_hat, fec0, data = dat, tau = tau)
             smooth0 <- my_ks(mod_hat, at = filt$at, Pt = filt$Pt, Pttm1 = filt$Pttm1)
         }
     }
@@ -265,17 +273,18 @@ for(j in 1:m){
     ##--------
     build <- function(theta, mod){
         mod$Q[1,1] <- exp(theta[1])^2 ## so thetas are log sds
-        mod$Q[2,2] <- 0 
+        mod$Q[2,2] <- 1e-8
         mod$H[1,1] <- exp(theta[2])^2 
         return(mod)
     }
     ##
     f1 <- try(optim(
-        par = rep(log(starts["sd0"]), 2),
+        par = log(c(sd0e, sd0p)),
         fn = nll_ekf,
         fec = fec0,
         mod = mod,
         data = dat,
+        tau = tau,
         control = list(maxit = 1e3),
         method = "BFGS"),
         silent = TRUE)
@@ -284,7 +293,7 @@ for(j in 1:m){
         ## sometimes matrix is singular so calculating all pieces first
         ## smoothed states
         mod_hat <- build(f1$par, mod)
-        filt <- bh_ekf(mod = mod_hat, fec0, data = dat)
+        filt <- bh_ekf(mod = mod_hat, fec0, data = dat, tau = tau)
         smooth1 <- try(my_ks(mod_hat, at = filt$at, Pt = filt$Pt, Pttm1 = filt$Pttm1), silent = TRUE)
         if(f1$convergence == 0 & class(smooth1) != "try-error"){
             sim_df$ekf_aic_qvary[j] <- 2 * f1$value + 2 * 4
@@ -295,18 +304,19 @@ for(j in 1:m){
     ## p-vary 
     ##--------
     build <- function(theta, mod){
-        mod$Q[1,1] <- 0 
+        mod$Q[1,1] <- 1e-8
         mod$Q[2,2] <- exp(theta[1])^2 
         mod$H[1,1] <- exp(theta[2])^2 
         return(mod)
     }
     ##
     f2 <- try(optim(
-        par = rep(log(starts["sd0"]), 2),
+        par = log(c(sd0e, sd0p)),
         fn = nll_ekf,
         fec = fec0,
         mod = mod,
         data = dat,
+        tau = tau,
         control = list(maxit = 1e3),
         method = "BFGS"),
         silent = TRUE)
@@ -314,7 +324,7 @@ for(j in 1:m){
     if(class(f2) != "try-error" ){
         ## smoothed states
         mod_hat <- build(f2$par, mod)
-        filt <- bh_ekf(mod = mod_hat, fec0, data = dat)
+        filt <- bh_ekf(mod = mod_hat, fec0, data = dat, tau = tau)
         smooth2 <- try(my_ks(mod_hat, at = filt$at, Pt = filt$Pt, Pttm1 = filt$Pttm1), silent = TRUE)
         ##
         if(f2$convergence == 0 & class(smooth2) != "try-error"){
@@ -350,125 +360,149 @@ for(j in 1:m){
     ##-------------
     ## BSSM STATIC
     ##-------------
-    ## starting at a maximum of 1.5 for sampler
-    if(starts["sd0"] < 1.5){
-        initial_theta <- c(log_H = log(starts["sd0"]))
-    }else{
-        initial_theta <- c(log_H = log(1.5))
-    }
-    known_params <- c(a11 = starts["lnq0"], a22 = starts["lnp0"],
-                      P11 = 1e0, P22 = 1e0,
-                      tau = tau,
-                      fec = fec0)
-    ##
+    initial_theta_static <- c(
+        ln_H = log(sd0e),
+        lnq  = as.numeric(log(starts["q0"])),
+        lnp  = as.numeric(log(starts["p0"]))
+    )
+    ## known parameters and priors
+    known_params_static <- c(tau = tau,
+                             fec = fec0,
+                             lnq_mu  = log(starts["q0"]),
+                             lnq_sd  = prior_sd, 
+                             lnp_mu  = log(starts["p0"]),
+                             lnp_sd  = prior_sd
+                             )
     known_tv_params <- matrix(dat$SSB)
+    ## proposal distribution
+    S_static <- diag(rep(S_diag, length(initial_theta_static)))
     ##
-    model <- ssm_nlg(y = log(dat$r),
-                     a1=pntrs$a1,
-                     P1 = pntrs$P1, 
-                     Z = pntrs$Z_fn,
+    model <- ssm_nlg(y = log(dat$Recruits),
+                     a1 = pntrs$a0_fn,
+                     P1 = pntrs$P0_fn, 
+                     Z = pntrs$Z_fn_bh_static,
                      H = pntrs$H_fn,
                      T = pntrs$T_fn,
-                         R = pntrs$R0_fn, 
-                     Z_gn = pntrs$Z_gn,
+                     R = pntrs$R0_fn, 
+                     Z_gn = pntrs$Z_gn_bh_static,
                      T_gn = pntrs$T_gn,
-                     theta = initial_theta,
-                     log_prior_pdf = pntrs$log_prior_pdf0_unif,
-                     ## using uniform priors as half normal occassionally
-                     ## goes to very low values on log scale that result in core
-                     ## dump - happened with iteration 96 on qvary model
-                     known_params = known_params,
+                     theta = initial_theta_static,
+                     log_prior_pdf = pntrs$log_prior_pdf_static,
+                     known_params = known_params_static,
                      known_tv_params = known_tv_params,
-                     n_states = 2,
-                     n_etas = 2,
-                     state_names = c("logq", "logp"))
-    ##
-    mcmc_static <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = diag(1) * 0.1), silent = TRUE)
+                     n_states = 1,
+                     n_etas = 1)
+    mcmc_static <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = S_static, target_acceptance = 0.35), silent = TRUE)
     ##
     if(class(mcmc_static) != "try-error"){
-        dic <- try(DIC(mcmc_static, static = TRUE), silent = TRUE)
+        dic <- try(DIC(mcmc_static, prior = log_prior_pdf_static), silent = TRUE)
         if(class(dic) != "try-error" & !is.nan(dic)){
             sim_df$bssm_dic_static[j] <- dic
-            states0 <- summary(mcmc_static, variable = "states")
+            tmp <- summary(mcmc_static)
+            states0 <- rbind(
+                tmp[tmp$variable == "lnq", ][rep(1, dat$n[1]),],
+                tmp[tmp$variable == "lnp", ][rep(1, dat$n[1]),])
+            states0$time <- rep(1:dat$n[1], 2)
         }
     }
     ##-------------
     ## BSSM q vary
     ##-------------
-    if(starts["sd0"] < 1.5){
-        initial_theta <- c(log_H = log(starts["sd0"]), log_R = log(starts["sd0"]))
-    }else{
-        initial_theta <- log(c(1.5, 0.5))
-    }
+    initial_theta_qvary <- c(
+        ln_H = log(sd0e),
+        ln_R  = log(sd0p),
+        lnp  = as.numeric(log(starts["p0"]))
+    )
     ##
-    known_params <- c(a11 = starts["lnq0"], a22 = starts["lnp0"],
-                      P11 = 1e0, P22 = 1e0,
-                      tau = tau,
-                      fec = fec0)
+    known_params_q_or_p_vary <- c(tau = tau,
+                                  fec = fec0,
+                                  lnq_mu  = log(starts["q0"]),
+                                  lnq_sd  = prior_sd, 
+                                  lnp_mu  = log(starts["p0"]),
+                                  lnp_sd  = prior_sd
+                                  )
+    ## proposal distribution
+    S_qvary <- diag(rep(S_diag, length(initial_theta_qvary)))
     ##
-    model <- ssm_nlg(y = log(dat$r),
-                     a1 = pntrs$a1,
-                     P1 = pntrs$P1, 
-                     Z = pntrs$Z_fn,
+    model <- ssm_nlg(y = log(dat$Recruits),
+                     a1 = pntrs$a1_fn,
+                     P1 = pntrs$P1_fn, 
+                     Z = pntrs$Z_fn_bh_qvary,
                      H = pntrs$H_fn,
                      T = pntrs$T_fn,
                      R = pntrs$R1_fn, 
-                     Z_gn = pntrs$Z_gn,
+                     Z_gn = pntrs$Z_gn_bh_qvary,
                      T_gn = pntrs$T_gn,
-                     theta = initial_theta,
-                     log_prior_pdf = pntrs$log_prior_pdf12_unif,
-                     known_params = known_params,
+                     theta = initial_theta_qvary,
+                     log_prior_pdf = pntrs$log_prior_pdf_p_or_qvary,
+                     known_params = known_params_q_or_p_vary,
                      known_tv_params = known_tv_params,
-                     n_states = 2,
-                     n_etas = 2, 
-                     state_names = c("logq", "logp"))
+                     n_states = 1,
+                     n_etas = 1,
+                     state_names = "lnq")
+    mcmc_qvary <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = S_qvary, target_acceptance = 0.35), silent = TRUE)
     ##
-    mcmc_qvary <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = diag(2) * 0.1), silent = TRUE)
     if(class(mcmc_qvary) != "try-error"){
-        dic <- try(DIC(mcmc_qvary, static = FALSE), silent = TRUE)
-        if(class(dic) != "try-error" & !is.nan(dic)){
+        dic <- try(DIC(mcmc_qvary, prior = log_prior_pdf_p_or_qvary), silent = TRUE)
+        test <- try(summary(mcmc_qvary, variable = "states"), silent = TRUE)
+        if(class(dic) != "try-error" & !is.nan(dic) & class(test) != "try-error"){
             sim_df$bssm_dic_qvary[j] <- dic
-            states1 <- summary(mcmc_qvary, variable = "states")            
+            tmp0 <- summary(mcmc_qvary, variable = "states")
+            tmp1 <- summary(mcmc_qvary)
+            tmp1 <- tmp1[tmp1$variable == "lnp", ]
+            rownames(tmp1) <- NULL
+            tmp1 <- cbind(variable = tmp1$variable, time = 1:dat$n[1], tmp1[,-1])
+            states1 <- rbind(tmp0, tmp1)
         }
     }
     ##-------------
     ## BSSM p vary
     ##-------------
-    if(starts["sd0"] < 1.5){
-        initial_theta <- c(log_H = log(starts["sd0"]), log_R = log(starts["sd0"]))
-    }else{
-        initial_theta <- log(c(1.5, 0.5))
-    }
-    known_params <- c(a11 = starts["lnq0"], a22 = starts["lnp0"],
-                      ##P11 = 1e2, P22 = 1e2,
-                      P11 = 1e0, P22 = 1e0,
-                      tau = tau,
-                      fec = fec0)
+    initial_theta_pvary <- c(
+        ln_H = log(sd0e),
+        ln_R  = log(sd0p),
+        lnq  = as.numeric(log(starts["q0"]))
+    )
     ##
-    model <- ssm_nlg(y = log(dat$r),
-                     a1=pntrs$a1,
-                     P1 = pntrs$P1, 
-                     Z = pntrs$Z_fn,
+    known_params_q_or_p_vary <- c(tau = tau,
+                                  fec = fec0,
+                                  lnp_mu  = log(starts["p0"]),
+                                  lnp_sd  = prior_sd, 
+                                  lnq_mu  = log(starts["q0"]),
+                                  lnq_sd  = prior_sd
+                                  )
+    ## proposal distribution
+    S_pvary <- diag(rep(S_diag, length(initial_theta_pvary)))
+    ##
+    model <- ssm_nlg(y = log(dat$Recruits),
+                     a1 = pntrs$a1_fn,
+                     P1 = pntrs$P1_fn, 
+                     Z = pntrs$Z_fn_bh_pvary,
                      H = pntrs$H_fn,
                      T = pntrs$T_fn,
-                     R = pntrs$R2_fn, 
-                     Z_gn = pntrs$Z_gn,
+                     R = pntrs$R1_fn, 
+                     Z_gn = pntrs$Z_gn_bh_pvary,
                      T_gn = pntrs$T_gn,
-                     theta = initial_theta,
-                     log_prior_pdf = pntrs$log_prior_pdf12_unif,
-                     known_params = known_params,
+                     theta = initial_theta_pvary,
+                     log_prior_pdf = pntrs$log_prior_pdf_p_or_qvary,
+                     known_params = known_params_q_or_p_vary,
                      known_tv_params = known_tv_params,
-                     n_states = 2,
-                     n_etas = 2,
-                     state_names = c("logq", "logp"))
-    ##
-    mcmc_pvary <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = diag(2) * 0.1), silent = TRUE)
+                     n_states = 1,
+                     n_etas = 1,
+                     state_names = "lnp")
+    mcmc_pvary <- try(run_mcmc(model, particles = 50, iter = 1e4, mcmc_type = "is2", sampling_method = "psi", verbose = FALSE, S = S_pvary, target_acceptance = 0.35), silent = TRUE)
     ##
     if(class(mcmc_pvary) != "try-error"){
-        dic <- try(DIC(mcmc_pvary, static = FALSE), silent = TRUE)
-        if(class(dic) != "try-error" & !is.nan(dic)){
+        dic <- try(DIC(mcmc_pvary, prior = log_prior_pdf_p_or_qvary), silent = TRUE)
+        test <- try(summary(mcmc_pvary, variable = "states"), silent = TRUE)
+        if(class(dic) != "try-error" & !is.nan(dic) & class(test) != "try-error"){
             sim_df$bssm_dic_pvary[j] <- dic
-            states2 <- summary(mcmc_pvary, variable = "states")
+            tmp0 <- summary(mcmc_pvary, variable = "states")
+            tmp1 <- summary(mcmc_pvary)
+            tmp1 <- tmp1[tmp1$variable == "lnq", ]
+            rownames(tmp1) <- NULL
+            tmp1 <- cbind(variable = tmp1$variable, time = 1:dat$n[1], tmp1[,-1])
+            states2 <- rbind(tmp0, tmp1)
         }
     }
     ## get best bssm model
@@ -488,8 +522,8 @@ for(j in 1:m){
         states <- subset(states, time != (dat$n[1] + 1))
         ## might be better of exponentiating this and then taking the mean
         ## do this later
-        dat$qhat_bssm <- exp(subset(states, variable == "logq")$Mean)
-        dat$phat_bssm <- exp(subset(states, variable == "logp")$Mean)
+        dat$qhat_bssm <- exp(subset(states, variable == "lnq")$Mean)
+        dat$phat_bssm <- exp(subset(states, variable == "lnp")$Mean)
     }
     ##~~~~~~~
     ## TMB
@@ -507,9 +541,9 @@ for(j in 1:m){
                     tau = tau,
                     fec = fec0),
         parameters = list(
-            lnq = starts["lnq0"],
-            lnp = starts["lnp0"],
-            lnsde = log(starts["sd0"])
+            lnq = log(starts["q0"]),
+            lnp = log(starts["p0"]),
+            lnsde = log(sd0e)
         ),
         DLL = "bh_static",
         silent = TRUE)
@@ -545,10 +579,10 @@ for(j in 1:m){
                     tau = tau,
                     fec = fec0),
         parameters = list(
-            lnq = rep(starts["lnq0"], n),
-            lnsdq = log(starts["sd0"]),
-            lnp = starts["lnp0"],
-            lnsde = log(starts["sd0"])
+            lnq = rep(log(starts["q0"]), n),
+            lnsdq = log(sd0p),
+            lnp = log(starts["p0"]),
+            lnsde = log(sd0e)
         ),
         random = c("lnq"),
         DLL = "tvbh_qvary",
@@ -591,10 +625,10 @@ for(j in 1:m){
                     tau = tau,
                     fec = fec0),
         parameters = list(
-            lnq = starts["lnq0"],
-            lnp = rep(starts["lnp0"], n),
-            lnsdp = log(starts["sd0"]),
-            lnsde = log(starts["sd0"])
+            lnq = log(starts["q0"]),
+            lnp = rep(log(starts["p0"]), n),
+            lnsdp = log(sd0p),
+            lnsde = log(sd0e)
         ),
         random = c("lnp"),
         DLL = "tvbh_pvary",
@@ -628,7 +662,7 @@ for(j in 1:m){
             }
         }
     }
-    ## get best bssm model
+    ## get best tmb model
     ic_idx <- grep(paste0("^", "tmb_aic"), names(sim_df))
     best <- apply(sim_df[j, ic_idx], 1, function(z){
         if(all(is.na(z))){
@@ -650,7 +684,7 @@ for(j in 1:m){
     ##---------------------
     for(nn in new_names){
         timeseries[idx, nn] <- dat[, nn]
-    }
+    }    
     ##clean up temporary objects in loop
     rm(list = vars2remove)
     gc()
@@ -662,4 +696,5 @@ time1 <- Sys.time()
 
 time1 - time0
 
-save(list = c("sim_df", "timeseries"), file = "inference.RData")
+save(list = c("sim_df", "timeseries"), file = paste0("inference_", format(Sys.time(), "%d_%m_%Y"), ".RData"))
+

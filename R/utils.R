@@ -4,51 +4,46 @@
 ## CM: 23/4/2023 
 ##----------------------------
 library(TMB)
-
 ## eKF code
 
-Zf <- function(x, fec, s0){
-    ##x <- x
+Zf <- function(x, fec, s0, tau){
     q <- exp(x[1])
     p <- exp(x[2])
-    yhat <- -log(p/q * (exp(q) - 1) + exp(q)/(fec * s0))
+    yhat <- -log(p/q * (exp(q * tau) - 1) + exp(q*tau)/(fec * s0))
     return(yhat)
 }
 
-## from
-## lnr_expr <- expression(-log(exp(lnp)/exp(lnq) * (exp(exp(lnq)) - 1) + exp(exp(lnq))/(fec * s)))
+## from chain rule, check with
+## lnr_expr <- expression(-log(exp(lnp)/exp(lnq) * (exp(exp(lnq) * tau) - 1) + exp(exp(lnq) * tau)/(fec * s)))
 ## D(lnr_expr, "lnp")
 ## D(lnr_expr, "lnq")
 
-ddlnp <- function(lnp, lnq, fec, s0){
-    lnp <- lnp
-    lnq <- lnq
-    res <- -(exp(lnp)/exp(lnq) * (exp(exp(lnq)) - 1)/(exp(lnp)/exp(lnq) * 
-                                                      (exp(exp(lnq)) - 1) + exp(exp(lnq))/(fec * s0)))
-    rm(list = c("lnp", "lnq"))
-    return(res)
+ddlnq <- function(lnq, lnp, fec, s0, tau) {
+  q <- exp(lnq)
+  p <- exp(lnp)
+  eqt <- exp(q * tau)
+  u <- (p/q) * (eqt - 1) + (eqt / (fec * s0))
+  res <- -(1/u) *(-(p/q) * (eqt - 1) + (p * tau * eqt) + (eqt * tau * q) / (fec * s0))
+  return(res)
+}  
+
+ddlnp <- function(lnq, lnp, fec, s0, tau) {
+  q <- exp(lnq)
+  p <- exp(lnp)
+  eqt <- exp(q * tau)
+  res <- -(p / q) * (eqt - 1)/((p / q) * (eqt - 1) + eqt / (fec * s0))
+  return(res)
 }
 
-ddlnq <- function(lnp, lnq, fec, s0){
-    lnp <- lnp
-    lnq <- lnq
-    res <- -((exp(lnp)/exp(lnq) * (exp(exp(lnq)) * exp(lnq)) - exp(lnp) * 
-              exp(lnq)/exp(lnq)^2 * (exp(exp(lnq)) - 1) + exp(exp(lnq)) * 
-              exp(lnq)/(fec * s0))/(exp(lnp)/exp(lnq) * (exp(exp(lnq)) - 1) +
-                                    exp(exp(lnq))/(fec * s0)))
-    rm(list = c("lnp", "lnq"))
-    return(res)
-}
-
-Zprimef <- function(x, fec, s0){
+Zprimef <- function(x, fec, s0, tau){
     lnq <- x[1]
     lnp <- x[2]
-    ddlnq0 <- ddlnq(lnp, lnq, fec, s0)
-    ddlnp0 <- ddlnp(lnp, lnq, fec, s0)
+    ddlnq0 <- ddlnq(lnq = lnq, lnp = lnp, fec, s0, tau)
+    ddlnp0 <- ddlnp(lnq = lnq, lnp = lnp, fec, s0, tau)
     return(matrix(c(as.numeric(ddlnq0), as.numeric(ddlnp0)), nrow = 1))
 }
 
-bh_ekf <- function(mod, fec, data){
+bh_ekf <- function(mod, fec, data, tau){
     y <- c(NA_real_, log(data$Recruits)) ## easier for initial state and subsequent indexing
     s <- c(NA_real_, data$SSB) ## aligned with r
     n <- length(y)
@@ -75,10 +70,10 @@ bh_ekf <- function(mod, fec, data){
         attm1[,i] <- T %*% at[,i-1]###
         Pttm1[,,i] <- T %*% Pt[,,i-1] %*% t(T) + Q
         ## update
-        Z1 <- Zprimef(attm1[,i], fec, s[i])
+        Z1 <- Zprimef(attm1[,i], fec, s[i], tau)
         ##ytilde <- y[i] - Zf(attm1[,i]) + Zprimef(attm1[,i]) %*% attm1[,i]
         ## innovation residual
-        yresid[i] <- y[i] - Zf(attm1[,i], fec, s[i])
+        yresid[i] <- y[i] - Zf(attm1[,i], fec, s[i], tau = tau)
         ## innovation/residual covariance
         F[i] <- Z1 %*% Pttm1[,,i] %*% t(Z1) + H
         ## Kalman gain
@@ -86,9 +81,14 @@ bh_ekf <- function(mod, fec, data){
         ## 
         ## updated state
         at[,i] <- attm1[,i] +  K %*% yresid[i]
-        Pt[,,i] <- Pttm1[,,i] - K %*% Z1 %*% Pttm1[,,i]
+        ## usual form
+        ##Pt[,,i] <- Pttm1[,,i] - K %*% Z1 %*% Pttm1[,,i]
+        ## Joseph form
+        IKZ <- diag(m) - K %*% Z1
+        Pt[,,i] <- IKZ %*% Pttm1[,,i] %*% t(IKZ) + K %*% H %*% t(K)        
         ## F is scalar so no need for determinant here
-        ll[i] <- -1/2 * log(F[i]) - 1/2 * t(yresid[i]) %*% solve(F[i]) %*% (yresid[i])
+        ##ll[i] <- -1/2 * log(F[i]) - 1/2 * t(yresid[i]) %*% solve(F[i]) %*% (yresid[i])
+        ll[i] <- -1/2 * (log(2 * pi) + log(F[i]) + (yresid[i]^2)/F[i])
     }
     ## negative log-likelihood
     nll <- -sum(ll)
@@ -97,9 +97,9 @@ bh_ekf <- function(mod, fec, data){
 }
 
 ## negative log likelihood
-nll_ekf <- function(theta, fec, data, mod){
+nll_ekf <- function(theta, fec, data, mod, tau){
     mod1 <- build(theta, mod)
-    filt <- bh_ekf(mod = mod1, fec, data)
+    filt <- bh_ekf(mod = mod1, fec, data, tau)
     nll <- filt$nll
     rm(list = c("filt", "mod1"))
     return(nll)
@@ -323,48 +323,6 @@ compile("bh_static.cpp")
 dyn.load(dynlib("bh_static"))
 
 
-## STARTING VALUE CODE
-get_start <- function(data, fec, tau){
-    ## tau is the age at recruitment
-    r <- data$Recruits
-    s <- data$SSB
-    y <- r/s
-    f0 <- try(glm(y ~ s, family = Gamma), silent = TRUE)
-    if(class(f0)[1] != "try-error"){
-        a_bh <- coef(f0)[2]
-        b_bh <- coef(f0)[1]
-    }else{
-        ## make they're negative to enter heuristic
-        a_bh <- b_bh <- -1
-    }
-    ## ensure they are positive
-    if(a_bh < 0 | b_bh < 0){
-        a_start <- as.numeric(1/quantile(r, 0.5))
-        Smax <- max(s, na.rm = TRUE)
-        Smin <- min(s, na.rm = TRUE)
-        contrast <- (Smax - Smin)/Smax
-        ## say it reaches 90% of maximal recruitment at median ssb -
-        b_start <- median(s) * (a_start/0.9 - a_start)
-        a_bh <- a_start
-        b_bh <- b_start
-    }
-    q_start <- log(fec * b_bh)/tau
-    p_start <- a_bh * q_start / (exp(q_start * tau) - 1)
-    ## starting value for standard deviations
-    y <- log(r/s)
-    ## split the variance
-    f0 <- lm(y ~ s)
-    sd0 <- sqrt((summary(f0)$sigma^2)/3) ## split three ways - think about this
-    ##
-    res <- c(a0 = as.numeric(a_bh),
-             b0 = as.numeric(b_bh),
-             lnq0 = as.numeric(log(q_start)),
-             lnp0 = as.numeric(log(p_start)),
-             fec0 = as.numeric(fec),
-             sd0 = sd0)
-    return(res)
-}
-
 ## function to calculate the deviance for bssm model fit
 get_deviance_bssm_mcmc <- function(model, fit, particles = 10){
     posterior <- fit$posterior
@@ -377,24 +335,65 @@ get_deviance_bssm_mcmc <- function(model, fit, particles = 10){
     return(list(D = -2 * ll))
 }
 
-## function to calculate the deviance information criterion for bssm
-DIC <- function(fit, static = TRUE){
+DIC <- function(fit, prior){
     ## extract the marginal log likelihood
     log_posterior <- fit$posterior
-    if(static){
-        log_prior <- apply(fit$theta, 1, function(z){log_prior_pdf0(z)})
-    }else{
-        log_prior <- apply(fit$theta, 1, function(z){log_prior_pdf12(z)})
-    }
+    ## extract the prior
+    log_prior <- apply(fit$theta, 1, function(z){prior(z)})
+    ## extract the weights
+    wts <- rep(fit$weights[, 1], times = fit$counts)
+    ##
     log_like_short <- log_posterior - log_prior
     log_like_long <- rep(log_like_short, times = fit$counts)
-    ## weights
-    wts <- rep(fit$weights[, 1], times = fit$counts)
     idx <- which(wts > 0)
     wts <- wts[idx]
     log_like_long <- log_like_long[idx]
     D <- -2 * log_like_long
     pD <- 1/2 * weighted_var(D, wts)
-    dic_static <- weighted_mean(D, wts) + pD
-    return(dic_static)
+    dic <- weighted_mean(D, wts) + pD
+    return(dic)
 }
+
+get_start <- function(s, r, ager, fec = 100, srmodel) {
+    if(srmodel == "bevholt"){
+        ## glm fit
+        fit <- glm(I(r/s) ~ s, family = Gamma)
+        alpha0 <- as.numeric(coef(fit)[2])
+        beta0 <- as.numeric(coef(fit)[1])
+        if(alpha0 < 0 | beta0 < 0){
+            ## assume reach 90% of maximal recruitment at median ssb
+            alpha0 <- as.numeric(1/quantile(r, 0.5))
+            beta0 <- median(s) * (alpha0/0.9 - alpha0)
+        }
+        q0 <- log(fec * beta0) / ager
+        p0 <- alpha0 * q0 / (exp(q0 * ager) - 1)
+    }
+    if(srmodel == "ricker"){
+        ## lm fit
+        f <- log(rep(fec, length(r)))
+        fit <- nls(I(log(r/s)) ~ a + b*s + f, 
+                   start = list(a = 1, b = -0.1), 
+                   algorithm = "port", 
+                   upper = list(a = Inf, b = -1e-8)) # b must be negative
+        ##fit <- lm(I(log(r/s)) ~ s, offset = log(rep(fec, length(r))))
+        q0 <- as.numeric(-coef(fit)["a"] / ager)
+        p0 <- as.numeric(-coef(fit)["b"] / ager)
+        ## usual parameterisation
+        alpha0 <- exp(-q0 * ager)
+        beta0 <- p0 * ager
+    }
+    ##
+    res <- c(q0 = q0, p0 = p0, alpha0 = alpha0, beta0 = beta0)
+    return(res)
+}
+
+## TMB RICKER CODE
+compile("ricker_static.cpp")
+dyn.load(dynlib("ricker_static"))
+
+compile("tvricker_qvary.cpp")
+dyn.load(dynlib("tvricker_qvary"))
+
+compile("tvricker_pvary.cpp")
+dyn.load(dynlib("tvricker_pvary"))
+
