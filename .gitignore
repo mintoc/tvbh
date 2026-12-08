@@ -8,4 +8,6 @@ tmp.R
 progress.txt
 # R objects
 *.RData
+# except simulation results file
+!inference_01_04_2026.RData
 .Rhistory
