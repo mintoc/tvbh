@@ -1,7 +1,7 @@
 # tvbh
 Code to accompany the paper
 
-*Minto, C., Bell, R.J., Silvar-Viladomiu, P., Batts, L., Marshall, R.C., Spencer, P.D., and Collie, J.S. (in press) Minding the p's and the q's: Time-varying parameters in the Beverton-Holt model. Ecology*
+Minto, C., Bell, R.J., Silvar-Viladomiu, P., Batts, L., Marshall, R.C., Spencer, P.D., and Collie, J.S. (in press) Minding the p's and the q's: Time-varying parameters in the Beverton-Holt model. *Ecology*
 
 "R" folder contains R and C++ code needed to run the analyses. 
 
