@@ -271,11 +271,11 @@ double log_prior_pdf_static(const arma::vec& theta) {
   Rcpp::Environment env = Rcpp::Environment::global_env();
   
   // read the R vector "known_params_static"
-  // it must exist in your R workspace with this name
+  // it must exist in R workspace with this name
   Rcpp::NumericVector kp = env["known_params_static"];
   
   // theta(0) = log_H, theta(1) = logq, theta(2) = logp
-  // kp mapping based on your previous R code:
+  // kp mapping
   // kp[0]=logq_mu, kp[1]=logq_sd, kp[4]=logp_mu, kp[5]=logp_sd
   
   double prior_H = R::dunif(exp(theta(0)), 0.00001, 2.0, 1);
@@ -293,7 +293,7 @@ double log_prior_pdf_p_or_qvary(const arma::vec& theta) {
   Rcpp::Environment env = Rcpp::Environment::global_env();
   
   // wrap the R vector "known_params_static"
-  // it must exist in your R workspace with this name
+  // it must exist in R workspace with this name
   Rcpp::NumericVector kp = env["known_params_q_or_p_vary"];
   
   // prior for log_H: U(0,2) on H

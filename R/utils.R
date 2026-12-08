@@ -1,10 +1,13 @@
 ##----------------------------
 ## Functions to fit
 ## time-varying Beverton-Holt via Extended Kalman Filter, TMB, BSSM
-## CM: 23/4/2023 
+## CM: 23/4/2023 - original
 ##----------------------------
 library(TMB)
-## eKF code
+
+##----------
+## eKF CODE
+##----------
 
 Zf <- function(x, fec, s0, tau){
     q <- exp(x[1])
@@ -71,7 +74,6 @@ bh_ekf <- function(mod, fec, data, tau){
         Pttm1[,,i] <- T %*% Pt[,,i-1] %*% t(T) + Q
         ## update
         Z1 <- Zprimef(attm1[,i], fec, s[i], tau)
-        ##ytilde <- y[i] - Zf(attm1[,i]) + Zprimef(attm1[,i]) %*% attm1[,i]
         ## innovation residual
         yresid[i] <- y[i] - Zf(attm1[,i], fec, s[i], tau = tau)
         ## innovation/residual covariance
@@ -87,7 +89,6 @@ bh_ekf <- function(mod, fec, data, tau){
         IKZ <- diag(m) - K %*% Z1
         Pt[,,i] <- IKZ %*% Pttm1[,,i] %*% t(IKZ) + K %*% H %*% t(K)        
         ## F is scalar so no need for determinant here
-        ##ll[i] <- -1/2 * log(F[i]) - 1/2 * t(yresid[i]) %*% solve(F[i]) %*% (yresid[i])
         ll[i] <- -1/2 * (log(2 * pi) + log(F[i]) + (yresid[i]^2)/F[i])
     }
     ## negative log-likelihood
@@ -128,7 +129,9 @@ my_ks <- function(mod, at, Pt, Pttm1){
     return(res)
 }
 
+##----------
 ## TMB CODE
+##----------
 compile("tvbh.cpp")
 dyn.load(dynlib("tvbh"))
 
@@ -138,9 +141,6 @@ fit_bh_tv <- function(data, fec, tau){
     year <- data$Year
     n <- length(year)
     starts <- get_start(data, fec = fec, tau = tau)
-    ##print(starts["fec0"])
-    ##fec <- as.numeric(10 * 1/b_bh)
-    tau <- 1
     ##
     obj <- MakeADFun(
         data = list(ssb = s,
@@ -154,7 +154,6 @@ fit_bh_tv <- function(data, fec, tau){
             lnsdp = log(starts["sd0"]),
             lnsde = log(starts["sd0"])
         ),
-        ##map = list(lnsdq = factor(NA), lnsdrs = factor(NA)),
         random = c("lnq", "lnp"),
         DLL = "tvbh",
         silent = TRUE)
@@ -177,7 +176,7 @@ fit_bh_tv <- function(data, fec, tau){
         qhat$qlwr_tmb <- exp(lnq$est - 2 * lnq$SE)
         qhat$qupr_tmb <- exp(lnq$est + 2 * lnq$SE)
         qhat$year <- year
-        ## HERE!
+        ##
         lnp <- as.data.frame(srep[rownames(srep) == "lnp", ])
         names(lnp)[names(lnp) == "Std. Error"] <- "SE"
         names(lnp)[names(lnp) == "Estimate"] <- "est"
@@ -204,7 +203,6 @@ fit_bh_tv_q_only <- function(data, fec, tau){
     year <- data$Year
     n <- length(year)
     starts <- get_start(data, fec = fec, tau)
-    tau <- 1
     ##
     obj <- MakeADFun(
         data = list(ssb = s,
@@ -238,7 +236,7 @@ fit_bh_tv_q_only <- function(data, fec, tau){
         qhat$qlwr_tmb <- exp(lnq$est - 2 * lnq$SE)
         qhat$qupr_tmb <- exp(lnq$est + 2 * lnq$SE)
         qhat$year <- year
-        ## HERE!
+        ##
         lnp <- as.data.frame(t(srep[rownames(srep) == "lnp", ]))
         names(lnp)[names(lnp) == "Std. Error"] <- "SE"
         names(lnp)[names(lnp) == "Estimate"] <- "est"
@@ -266,7 +264,6 @@ fit_bh_tv_p_only <- function(data, fec, tau){
     year <- data$Year
     n <- length(year)
     starts <- get_start(data, fec = fec, tau = tau)
-    tau <- 1
     ##
     obj <- MakeADFun(
         data = list(ssb = s,
@@ -300,7 +297,7 @@ fit_bh_tv_p_only <- function(data, fec, tau){
         qhat$qlwr_tmb <- exp(lnq$est - 2 * lnq$SE)
         qhat$qupr_tmb <- exp(lnq$est + 2 * lnq$SE)
         qhat <- cbind(qhat, year)
-        ## HERE!
+        ##
         lnp <- as.data.frame(srep[rownames(srep) == "lnp", ])
         names(lnp)[names(lnp) == "Std. Error"] <- "SE"
         names(lnp)[names(lnp) == "Estimate"] <- "est"
@@ -355,6 +352,7 @@ DIC <- function(fit, prior){
 }
 
 get_start <- function(s, r, ager, fec = 100, srmodel) {
+    ## starting parameters
     if(srmodel == "bevholt"){
         ## glm fit
         fit <- glm(I(r/s) ~ s, family = Gamma)
@@ -375,7 +373,6 @@ get_start <- function(s, r, ager, fec = 100, srmodel) {
                    start = list(a = 1, b = -0.1), 
                    algorithm = "port", 
                    upper = list(a = Inf, b = -1e-8)) # b must be negative
-        ##fit <- lm(I(log(r/s)) ~ s, offset = log(rep(fec, length(r))))
         q0 <- as.numeric(-coef(fit)["a"] / ager)
         p0 <- as.numeric(-coef(fit)["b"] / ager)
         ## usual parameterisation

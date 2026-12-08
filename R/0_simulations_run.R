@@ -2,9 +2,6 @@
 ## Simulated data and fits 
 ## CM: 9/9/24
 ## 25-Feb-2026 updated to run on latest code
-## to-do: email Ecology
-## change out all bssm models as in test.R
-## check if there is something wrong with how bssm is estimating pt
 ##--------------------------
 
 library(ggplot2); theme_set(theme_bw())
@@ -41,7 +38,6 @@ scen$tau <- 1
 expand.grid.df <- function(...) Reduce(function(...) merge(..., by=NULL), list(...))
 
 ## 50 iterations per scenario
-## run 5 just to check
 niter <- 50
 sim_df <- expand.grid.df(scen,
                          expand.grid(
@@ -140,7 +136,7 @@ timeseries <- do.call(rbind, sim_list)
 library(viridis)
 
 ## visualise
-pdf("../../../tex/Ecology/draft1/figures/sr_sim_visualisation_new.pdf", height = 6, width = 9)
+pdf("../../../tex/Ecology/final/appendices/figures/sr_sim_visualisation_new.pdf", height = 6, width = 9)
 for(j in h){
     for(i in c(0.2, 0.4)){
         ##p <- ggplot(subset(timeseries, h == j & iter == 1 & sde == i & n == 40),
@@ -169,7 +165,6 @@ source("utils.R")
 library(bssm)
 library(dplyr)
 library(diagis)
-##library(ppm)
 
 ## create shared library for BSSM fit 
 Rcpp::sourceCpp("ppm_bssm.cpp")
@@ -179,8 +174,6 @@ pntrs <- create_xptrs()
 m <- nrow(sim_df)
 
 names_df <- expand.grid(c("q", "p"), c("hat_ekf", "hat_tmb", "hat_bssm"))
-
-##names_df <- expand.grid(c("q", "p"), c("hat_ekf", "hat_tmb","hat_bssm"))
 
 new_names <- apply(names_df, 1, paste, collapse = "")
 
@@ -697,4 +690,3 @@ time1 <- Sys.time()
 time1 - time0
 
 save(list = c("sim_df", "timeseries"), file = paste0("inference_", format(Sys.time(), "%d_%m_%Y"), ".RData"))
-
