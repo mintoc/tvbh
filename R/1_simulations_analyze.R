@@ -108,7 +108,7 @@ plot_vip <- function(var_imp, label){
     return(p)
 }
 
-pdf("../../../tex/Ecology/draft1/figures/FigS1_convergence_tree.pdf", height = 7, width = 8)
+pdf("../../../tex/Ecology/final/appendices/figures/FigS1_convergence_tree.pdf", height = 7, width = 8)
 print(plot_vip(vip_converge, label = c("Feature Importance", "Convergence tree")))
 prp(rtree, box.col = cols[col_index], faclen=0, varlen=0, do.par=FALSE, left=T, type=4, clip.right.labs=FALSE)
 dev.off()
@@ -216,7 +216,7 @@ for(method in c("ekf", "tmb", "bssm")){
         sim_df_conv$correct[with(sim_df_conv, true == "true_static" & method_ic == "static")] <- 1
         sim_df_conv$correct[with(sim_df_conv, true %in% c("true_qvary-low", "true_qvary-high") & method_ic == "qvary")] <- 1
         sim_df_conv$correct[with(sim_df_conv, true %in% c("true_pvary-low", "true_pvary-high") & method_ic == "pvary")] <- 1
-        ##aggregate(correct ~ contrast + sde + n, FUN = function(z){sum(z)/length(z)}, data = sim_df_conv)
+        ##
         tmp_accuracy <- aggregate(correct ~ sdlnq + sdlnp + sde + contrast + n + h, FUN = function(z){sum(z)/length(z)}, data = sim_df_conv)
         tmp_accuracy$method <- method
         tmp_accuracy$ic <- ic
@@ -232,8 +232,6 @@ rtree <-  rpart(correct ~ method + factor(h) + factor(n) + factor(sde) +
                 data = aic_dic, control = rpart.control(cp = 0.01))
 
 ## perumatation based variable importance
-##library(DALEX)
-
 model_vars <- c("h", "n", "sde", "sdlnq", "sdlnp", "contrast", "method")
 
 explainer_rt <- explain(model = rtree, 
@@ -255,7 +253,7 @@ cols <- greys(100)
 
 col_index<-cut(rtree$frame$yval, breaks)
 
-pdf("../../../tex/Ecology/draft1/figures/FigS2_true_model_recovery.pdf", height = 7, width = 8)
+pdf("../../../tex/Ecology/final/appendices/figures/FigS2_true_model_recovery.pdf", height = 7, width = 8)
 print(plot_vip(vip_true, label = c("Feature Importance", "True model recovery tree")))
 prp(rtree, box.col = cols[col_index], faclen=0, varlen=0, do.par=FALSE, left=T, type=4, clip.right.labs=FALSE)
 dev.off()
@@ -324,7 +322,7 @@ aic_dic$method_ic <- with(aic_dic, paste(method, ic, sep = "-"))
 
 aic_dic$method_ic <- factor(aic_dic$method_ic, levels = c("eKF-AIC", "BSSM-DIC", "TMB-AIC"))
 
-pdf("../../../tex/Ecology/draft1/figures/true_model_recovery_summary.pdf", height = 8, width = 6)
+pdf("../../../tex/Ecology/final/main/figures/Fig_3_true_model_recovery_summary.pdf", height = 8, width = 6)
 ggplot(aic_dic, aes(x = contrast, y = correct, colour = factor(method_ic), group = method_ic)) +
     geom_line() +
     ##geom_point(size = 3) +
@@ -372,7 +370,7 @@ for(pari in c("q", "p")){
 
 ex <- subset(timeseries, ID %in% ex_ids)
 
-pdf("../../../tex/Ecology/draft1/figures/Fig4_simulation_example.pdf", height = 9, width = 9)
+pdf("../../../tex/Ecology/final/appendices/figures/Fig4_simulation_example.pdf", height = 9, width = 9)
 par(mfrow = c(4, 4), oma = c(2, 2, 4, 1), mar = c(2, 2, 1, 1))
 for(i in 1:length(ex_ids)){
     dat <- subset(timeseries, ID == ex_ids[i])
@@ -519,7 +517,7 @@ pms <- c("rbias", "rmae", "rrmse")
 
 perf_nona$contrast <- as.factor(perf_nona$contrast)
 
-pdf("../../../tex/Ecology/draft1/figures/FigS2_performance_metrics.pdf", height = 7, width = 8)
+pdf("../../../tex/Ecology/final/appendices/figures/FigS2_performance_metrics.pdf", height = 7, width = 8)
 for(pm in pms){
     f <- as.formula(paste(pm, "h + sdlnq + sdlnp + sde + contrast + method + n", sep = "~"))
     for(parj in c("q", "p")){ ## problem with R0
@@ -583,12 +581,10 @@ perf_nona$Method[perf_nona$method == "bssm"] <- "BSSM"
 
 perf_nona$Method <- factor(perf_nona$Method, levels = c("eKF", "BSSM", "TMB"))
 
-pdf("../../../tex/Ecology/draft1/figures/Fig5_rerror_boxplots.pdf", height = 10, width = 8)
+pdf("../../../tex/Ecology/final/main/figures/Fig_4_rerror_boxplots.pdf", height = 10, width = 8)
 ggplot(perf_nona, aes(x = factor(sdlnq), y = rbias, fill = Method)) +
     geom_boxplot(outliers = FALSE, size = 0.3) +
     facet_grid(par + h ~ contrast, scales = "free_y", labeller = "label_both") +
-    ##scale_fill_manual(values = c("red", "mediumpurple", "darkorange")) +
-    ##scale_fill_manual(values = c("mediumpurple","lightblue", "darkorange")) +
     scale_fill_manual(values = c("lightgrey", "white", "darkgrey")) +
     coord_cartesian(ylim = c(-1, 1)) +
     geom_hline(yintercept = 0, linetype = 2) +
@@ -638,7 +634,7 @@ library(xtable)
 
 qtab <- xtable(perf_summary_q)
 
-print.xtable(qtab, file = "../../../tex/Ecology/draft1/tables/simulation_performance_q.tex", include.rownames = FALSE)
+print.xtable(qtab, file = "../../../tex/Ecology/final/appendices/tables/simulation_performance_q.tex", include.rownames = FALSE)
 
 ## p
 perf_summary_p <- cast(subset(perf_nona_long[, vars2keep], par == "p"),
@@ -665,7 +661,7 @@ perf_summary_p$h0 <- perf_summary_p$contrast0 <- perf_summary_p$sde0 <- NULL
 
 ptab <- xtable(perf_summary_p)
 
-print.xtable(ptab, file = "../../../tex/Ecology/draft1/tables/simulation_performance_p.tex", include.rownames = FALSE)
+print.xtable(ptab, file = "../../../tex/Ecology/final/appendices/tables/simulation_performance_p.tex", include.rownames = FALSE)
 
 
 ## collapse across variances
@@ -686,7 +682,7 @@ overall_long <- rbind(overall_q_long, overall_p_long)
 
 overall_long$par <- factor(overall_long$par, levels = c("q", "p"))
 
-pdf("../../../tex/Ecology/draft1/figures/rerror_summary.pdf", height = 8, width = 6)
+pdf("../../../tex/Ecology/final/appendices/figures/rerror_summary.pdf", height = 8, width = 6)
 ggplot(overall_long, aes(x = h, y = value, fill = variable)) +
     geom_point(pch = 21, size = 3) +
     scale_fill_manual(values = c("lightgrey", "white", "darkgrey")) +
