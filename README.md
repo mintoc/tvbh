@@ -1,10 +1,12 @@
 # tvbh
-Code to accompany the paper *Time-varying parameters in the Beverton-Holt model* by Cóilín Minto , Richard J. Bell, Paula Silvar-Viladomiu, Luke Batts, Rachel C. Marshall, Paul D. Spencer, and Jeremy S. Collie
+Code to accompany the paper
+
+*Minto, C., Bell, R.J., Silvar-Viladomiu, P., Batts, L., Marshall, R.C., Spencer, P.D., and Collie, J.S. (in press) Minding the p's and the q's: Time-varying parameters in the Beverton-Holt model. Ecology*
 
 "R" folder contains R and C++ code needed to run the analyses. 
 
 Main files to run are:
 
-+ simulations_run.R - runs the simulations
-+ simulations_analyze.R - analyzes the simulations
-+ case_studies.R - runs and analyzes the case studies
++ 0_simulations_run.R - runs the simulations
++ 1_simulations_analyze.R - analyzes the simulations
++ 2_case_studies.R - runs and analyzes the case studies
