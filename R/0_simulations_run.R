@@ -29,6 +29,56 @@ b <- (phi0 - h * phi0) / (4 *h)
 ## check S0 is correct
 (phi0 - b)/a
 
+## visualise contrast and steepness
+
+sr <- contrast <- list()
+
+for(i in 1:length(b)){
+    ## sr curve
+    S <- seq(0, S0, length = 100)
+    R <- S / (a * S + b[i])
+    sr[[i]] <- data.frame(S = S, R = R, Steepness = h[i])
+    ## contrast
+    ## unfished equilibrium recruitment
+    R0 <- (phi0[i] - b[i])/(a * phi0[i])
+    ## boundaries for the contrast box
+    all_x <- c(0, S0, S0, 0)
+    all_y <- c(0, 0, 1.2 * R0, 1.2 * R0) ## so asymptote not at top
+    all_df <- data.frame(x = all_x, y = all_y, Steepness = h[i], Contrast = "Full")
+    ## lower
+    lower_x <- c(0, S0/2, S0/2, 0)
+    lower_y <- c(0, 0, 1.2 * R0, 1.2 * R0)
+    lower_df <- data.frame(x = lower_x, y = lower_y, Steepness = h[i], Contrast = "Lower")    
+    ## upper
+    upper_x <- c(S0/2, S0, S0, S0/2)
+    upper_y <- c(0, 0, 1.2 * R0, 1.2 * R0)
+    upper_df <- data.frame(x = upper_x, y = upper_y, Steepness = h[i], Contrast = "Upper")
+    contrast[[i]] <- rbind(all_df, lower_df, upper_df)
+}
+
+sr_df <- do.call(rbind, sr)
+
+## repeat for each level of contrast
+sr_df <- rbind(data.frame(sr_df, Contrast = "Full"),
+               data.frame(sr_df, Contrast = "Lower"),
+               data.frame(sr_df, Contrast = "Upper"))
+
+
+contrast_df <- do.call(rbind, contrast)
+
+sr_df$Contrast <- factor(sr_df$Contrast, levels = c("Lower", "Upper", "Full"))
+contrast_df$Contrast <- factor(contrast_df$Contrast, levels = c("Lower", "Upper", "Full"))
+
+pdf("../../../tex/Ecology/final/main/figures/Fig_2_bh_sr_steepness_contrast.pdf", height = 7, width = 8)
+ggplot(sr_df, aes(x = S, y = R)) +
+    geom_line() + 
+    facet_grid(Steepness ~ Contrast, labeller = label_both, scales = "free_y") +
+    geom_polygon(data = contrast_df, aes(x = x, y = y), fill = "#FF000040") +
+    xlab("Spawner biomass") +
+    ylab("Recruitment") +
+    theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank())
+dev.off()
+
 ## note only h, S0 and a define scenarios
 scen <- data.frame(h, a, b, phi0, S0)
 
@@ -135,7 +185,7 @@ timeseries <- do.call(rbind, sim_list)
 
 library(viridis)
 
-## visualise
+## visualise some sr examples
 pdf("../../../tex/Ecology/final/appendices/figures/sr_sim_visualisation_new.pdf", height = 6, width = 9)
 for(j in h){
     for(i in c(0.2, 0.4)){
@@ -690,3 +740,147 @@ time1 <- Sys.time()
 time1 - time0
 
 save(list = c("sim_df", "timeseries"), file = paste0("inference_", format(Sys.time(), "%d_%m_%Y"), ".RData"))
+
+##-----------------------
+## PARAMETER EFFECT PLOT 
+##-----------------------
+q <- 5
+p <- 1e-8
+phi <- 100
+tau <- 1
+sprf0 <- 6
+## signal to noise ratio
+snr <- 2
+sde <- 0.2
+sdq <- sqrt(snr * sde^2)
+##
+lnq0 <- log(q^2/sqrt(q^2 + sdq^2))
+sdlnq <- 0.1
+
+psi <- 0.9 ## highly autocorrelated AR(1) for illustration
+
+n <- 40
+year <- 1:n
+## draw initial from stationary distribution
+aseed <- 12
+set.seed(aseed)
+lnq <- rnorm(1, log(q), sqrt(sdlnq^2/(1 - psi^2)))
+for(j in 2:n){
+    lnq[j] <- lnq0 + psi * (lnq[j - 1] - lnq0) + rnorm(1, 0, sdlnq)
+}
+qt <- exp(lnq)
+at <- p/qt * (exp(qt * tau) - 1)
+bt <- exp(qt * tau)/phi
+
+maxs <- max(1/at) * sprf0
+mins <- 0
+
+s <- seq(mins, maxs, length = 50)
+
+df <- expand.grid(year = year, s = s)
+df$at <- at[df$year]
+df$bt <- bt[df$year]
+
+df$r <- with(df, 1/(at + bt/s))
+
+rmat <- matrix(df$r, ncol = length(s))
+
+lo <- matrix(0, nrow = 20, ncol = 20)
+lo[2:8, 1:9] <- 1
+lo[12:18, 1:9] <- 3
+lo[1:10, 10:20] <- 2
+lo[11:20, 10:20] <- 4
+##image(t(lo))
+
+mycex <- 0.7
+myphi <- 30
+mytheta <- 30
+
+library(shape)
+
+pdf("../../../tex/Ecology/final/main/figures/Fig_1_parameters_effect.pdf", height = 7, width = 7)
+layout(lo)
+par(mar = c(2, 2, 1, 1))
+plot(qt, type = "l", bty = "l", xaxt = "n", yaxt = "n", xlab = "", ylab = "")
+mtext(side = 1, text = "Year", line = 1, cex = mycex)
+mtext(side = 2, text = "Density-independent mortality rate (q)", line = 1, cex = mycex)
+par(xpd = NA)
+text(0, 1.11 * max(qt), labels = "(A)")
+##legend("topleft", legend = "(A)", bty = "n")
+par(mar = c(0, 0.4, 0, 0))
+p0 <- persp(x = year, y = s, z = rmat, theta = mytheta, phi = myphi, expand = 0.5, col = "white", border = "darkgrey", lwd = 0.5, xlab = "Year", ylab = "Spawner biomass", zlab = "Recruitment", zlim = c(0, 1.3 * max(df$r)))
+## add in slopes at the origin
+rmax <- max(df$r)
+yi <- year[seq(5, n-5, by = 5)]
+for(y in yi){
+    tmp <- subset(df, year == y)
+    ##si <- c(0, max(tmp$s))
+    si <- c(0, tmp$bt[1] / tmp$at[1])
+    lines(trans3d(rep(y, 2), si, si/tmp$bt[1], p0), col = 1)
+    ## horizontal lines
+    si <- c(tmp$bt[1] / tmp$at[1], max(tmp$s))
+    lines(trans3d(rep(y, 2), si, 1/tmp$at[1], p0), col = 1)
+}
+legend("topleft", legend = "(B)", bty = "n")
+## arrow
+par(new = T)
+plot(1, type = "n", axes = F, ann = F)
+Arrows(0.5, 1.25, 0.65, 1.25, arr.type = "triangle", arr.length = 0.2)
+##-----------
+## p varying 
+##-----------
+snr <- 2
+sde <- 0.2
+sdp <- sqrt(snr * sde^2)
+##
+##lnp0 <- log(p^2/sqrt(p^2 + sdp^2)) ## this doesn't look right
+lnp0 <- log(p)
+sdlnp <- 0.1##sqrt(log(1 + sdq^2/q^2)) ## see sdq.R
+## draw initial from stationary distribution
+set.seed(aseed)
+lnp <- rnorm(1, log(p), sqrt(sdlnp^2/(1 - psi^2)))
+for(j in 2:n){
+    lnp[j] <- lnp0 + psi * (lnp[j - 1] - lnp0) + rnorm(1, 0, sdlnp)
+}
+pt <- exp(lnp)
+par(mar = c(2, 2, 1, 1))
+plot(pt, type = "l", bty = "l", xaxt = "n", yaxt = "n", xlab = "", ylab = "")
+mtext(side = 1, text = "Year", line = 1, cex = mycex)
+mtext(side = 2, text = "Density-dependent mortality rate (p)", line = 1, cex = mycex)
+##legend("topleft", legend = "(C)", bty = "n")
+text(0, 1.11 * max(pt), labels = "(C)")
+##
+at <- pt/q * (exp(q * tau) - 1)
+bt <- exp(q * tau)/phi
+maxs <- max(1/at) * sprf0
+mins <- 0
+s <- seq(mins, maxs, length = 50)
+df2 <- expand.grid(year = year, s = s)
+df2$at <- at[df2$year]
+df2$bt <- rep(bt, nrow(df2))
+df2$r <- with(df2, 1/(at + bt/s))
+rmat2 <- matrix(df2$r, ncol = length(s))
+par(mar = c(0, 0.4, 0, 0))
+p2 <- persp(x = year, y = s, z = rmat2, theta = mytheta, phi = myphi, expand = 0.5, col = "white", border = "darkgrey", lwd = 0.5, xlab = "Year", ylab = "Spawner biomass", zlab = "Recruitment", zlim = c(0, 1.3 * max(df2$r)))
+## add in slopes at the origin
+yi <- year[seq(5, n-5, by = 5)]
+for(y in yi){
+    tmp <- subset(df2, year == y)
+    ##si <- c(0, max(tmp$s))
+    si <- c(0, tmp$bt[1] / tmp$at[1])
+    lines(trans3d(rep(y, 2), si, si/tmp$bt[1], p2), col = 1)
+    ## horizontal lines
+    si <- c(tmp$bt[1] / tmp$at[1], max(tmp$s))
+    ##print(1/tmp$bt[1])
+    lines(trans3d(rep(y, 2), si, 1/tmp$at[1], p2), col = 1)
+}
+legend("topleft", legend = "(D)", bty = "n")
+## arrow
+par(new = T)
+plot(1, type = "n", axes = F, ann = F)
+##Arrows(0.5, .85, 0.65, .85, arr.type = "triangle", arr.length = 0.2)
+Arrows(0.5, 1.25, 0.65, 1.25, arr.type = "triangle", arr.length = 0.2)
+dev.off()
+
+
+

@@ -1279,8 +1279,6 @@ qp_all$model[qp_all$model == "ricker"] <- "Ricker"
 qp_all$model <- factor(qp_all$model, levels = c("BSSM", "eKF", "TMB", "Ricker"))
 
 
-
-
 pdf("../../../tex/Ecology/final/appendices/figures/Supp_Fig_real_par_ests_Feb_2026.pdf", height = 7, width = 10)
 ggplot(qp_all, aes(x = Year, y = hat, color = model, fill = model)) +
     geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, color = NA) +  
@@ -1350,7 +1348,7 @@ dev.off()
 
 
 ## BSSM fits for main ms
-pdf("../../../tex/Ecology/draft1/figures/Fig_6_real_fits_bssm_3D.pdf", height = 10, width = 8)
+pdf("../../../tex/Ecology/final/main/figures/Fig_6_real_fits_bssm_3D.pdf", height = 10, width = 8)
 par(mfrow = c(3, 2), oma = c(4, 4, 1, 3))
 for(j in 1:m){
     print(j)

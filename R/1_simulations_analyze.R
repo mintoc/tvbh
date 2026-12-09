@@ -205,7 +205,7 @@ for(method in c("ekf", "tmb", "bssm")){
             ylab(paste(toupper(method), toupper(ic), "selected model")) +
             ggtitle(paste("80 year timeseries", toupper(method), toupper(ic)))
         ## plot to file
-        pdf(paste0(paste("../../../tex/Ecology/draft1/figures/model_selection", method, ic, sep = "_"), ".pdf"), height = 12, width = 8)
+        pdf(paste0(paste("../../../tex/Ecology/final/appendices/figures/model_selection", method, ic, sep = "_"), ".pdf"), height = 12, width = 8)
         print(p40)
         print(p80)
         dev.off()
