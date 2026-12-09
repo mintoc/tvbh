@@ -5,7 +5,6 @@
 ## 08-Aug-2024 - used contrast to select examples
 ## 20-Dec-2024 - used model selection
 ## 7-Jan-25 included grid of starting values
-## think of which stocks to plot for time series of estimates
 ##----------------
 
 library(ggplot2); theme_set(theme_bw())
@@ -37,6 +36,7 @@ ts_length <- aggregate(SSB ~ ID, FUN = length, data = timeseries)$SSB
 median(ts_length)
 min(ts_length)
 max(ts_length)
+
 ## plot out the SR series and contrast for each stock
 ## pdf("../../tex/figures/sr_real_data.pdf", height = 6, width = 7)
 ## for(i in 1:nrow(contrast_df)){
@@ -72,7 +72,6 @@ source("utils.R")
 library(bssm)
 library(dplyr)
 library(diagis)
-##library(ppm)
 
 ## create shared library for BSSM fit 
 Rcpp::sourceCpp("ppm_bssm.cpp")
@@ -1180,7 +1179,7 @@ real_df2 <- cbind(real_df1[, 1], round(real_df1[, c("ekf_aic_static", "ekf_aic_q
 library(xtable)
 
 real_tab <- xtable(real_df2, digits = 1)
-print.xtable(real_tab, file = "../../../tex/Ecology/draft1/tables/real_information_criteria.tex", include.rownames = FALSE)
+print.xtable(real_tab, file = "../../../tex/Ecology/final/appendices/tables/real_information_criteria.tex", include.rownames = FALSE)
 
 
 ## bssm bh and ricker
@@ -1191,21 +1190,16 @@ for(i in 1:nrow(real_df3)){
 }
 
 ddic_round <- cbind(ID = real_df3[,1], round(real_df3[,-1], 1))
-##write.csv(ddic_round, file = "../../../data/bh_ricker_bssm_dDIC.csv", row.names = FALSE)
-##ddic_round <- read.csv("../../../data/bh_ricker_bssm_dDIC.csv")
-
-## library(xtable)
 
 ord <- c("ID", "bssm_dic_static", "bssm_dic_qvary", "bssm_dic_pvary", "ricker_dic_static", "ricker_dic_qvary", "ricker_dic_pvary")
 
 ddic_print <- ddic_round[,ord]
 xtab <- xtable(ddic_print, digits = 1)
-print.xtable(xtab, file = "../../../tex/Ecology/draft1/tables/bh_ricker_bssm_dDIC.tex", include.rownames = FALSE)
+print.xtable(xtab, file = "../../../tex/Ecology/final/appendices/tables/bh_ricker_bssm_dDIC.tex", include.rownames = FALSE)
 
 
 ## new plot
 ## subsetting to those where the methods agree
-##stks <- c("ARR_FLO_GOA", "BLK_ROK_CC", "cod.27.7a")
 stks <- c("ARR_FLO_GOA", "WHT_HAK_NE", "BLK_ROK_CC", "cod.27.7a", "ACD_RED_NE")
 ponly <- subset(timeseries, ID %in% stks)
 
@@ -1224,13 +1218,11 @@ ponlyl$var <- substr(unlist(lapply(tmp, "[", 1)), 2, 4)
 
 ponly <- cast(ponlyl, ID + ComName + Year + model + par ~ var)
 
-##ponly$ComName <- factor(ponly$ComName, levels = c("Arrowtooth flounder", "Black rockfish",  "Atlantic cod"))
 ponly$ComName <- factor(ponly$ComName, levels = c("Arrowtooth flounder", "White hake", "Black rockfish",  "Atlantic cod", "Acadian redfish"))
 
 ponly$par <- factor(ponly$par, levels = c("q", "p"))
 
 ponly <- subset(ponly, !model%in% c("ricker", "tmb"))
-##ponly <- subset(ponly, !model%in% c("ricker"))
 
 theme_set(theme_minimal())
 
@@ -1242,14 +1234,15 @@ ponly$model[ponly$model == "tmb"] <- "TMB"
 idx <- ponly$ID == "cod.27.7a"
 ponly$upr[ponly$ID == "cod.27.7a" & ponly$upr > 1e-4 & ponly$par == "p"] <- 1e-4
 
+library(ggh4x) ## facet_grid2
 
-pdf("../../../tex/Ecology/draft1/figures/Fig4_real_par_ests_Jan_2026.pdf", height = 11, width = 8)
+pdf("../../../tex/Ecology/final/main/figures/Fig_5_real_par_ests.pdf", height = 11, width = 8)
 ggplot(ponly, aes(x = Year, y = hat, color = model, fill = model)) +
   geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, color = NA) +  
   geom_line(linewidth = 0.7) +
   scale_color_brewer("Estimation\n method", palette = "Dark2") +
     scale_fill_brewer("Estimation\n method", palette = "Dark2") +
-    ggh4x::facet_grid2(ComName ~ par, scales = "free", independent = c("all")) +
+    facet_grid2(ComName ~ par, scales = "free", independent = c("all")) +
     ylab("Mortality parameter estimate") +
     theme(legend.position = "bottom")
 dev.off()
@@ -1260,7 +1253,6 @@ qp_all <- timeseries
 qp_all$ComName[qp_all$ID == "cod.27.7a"] <- "Atlantic cod"
 
 library(reshape)
-library(ggh4x)
 qp_alll <- melt(qp_all[, !names(qp_all) %in% c("SSB", "Recruits", "Region")], id.vars = c("ID", "ComName", "Year"))
 
 tmp <- strsplit(as.character(qp_alll$variable), split = "_")
@@ -1280,11 +1272,6 @@ qp_all$par[qp_all$ID %in% stks2] <- paste0(qp_all$par[qp_all$ID %in% stks2], " "
 
 qp_all$par <- factor(qp_all$par, levels = c("q", "p", "q ", "p "))
 
-##qp_all <- subset(qp_all, !model%in% c("ricker", "tmb"))
-##qp_all <- subset(qp_all, !model%in% c("ricker"))
-
-theme_set(theme_minimal())
-
 qp_all$model[qp_all$model == "bssm"] <- "BSSM"
 qp_all$model[qp_all$model == "ekf"] <- "eKF"
 qp_all$model[qp_all$model == "tmb"] <- "TMB"
@@ -1294,7 +1281,7 @@ qp_all$model <- factor(qp_all$model, levels = c("BSSM", "eKF", "TMB", "Ricker"))
 
 
 
-pdf("../../../tex/Ecology/draft1/figures/Supp_Fig_real_par_ests_Feb_2026.pdf", height = 7, width = 10)
+pdf("../../../tex/Ecology/final/appendices/figures/Supp_Fig_real_par_ests_Feb_2026.pdf", height = 7, width = 10)
 ggplot(qp_all, aes(x = Year, y = hat, color = model, fill = model)) +
     geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, color = NA) +  
     geom_line(linewidth = 0.7) +
@@ -1319,7 +1306,7 @@ dev.off()
 
 library(scatterplot3d)
 ## Con Mor plots for the appendix - all fits
-pdf("../../../tex/Ecology/draft1/figures/real_fits_all_3D.pdf", height = 10, width = 8)
+pdf("../../../tex/Ecology/final/appendices/figures/real_fits_all_3D.pdf", height = 10, width = 8)
 for(k in 0:1){
     par(mfrow = c(3, 3), oma = c(4, 4, 1, 3))
     for(j in (k*3 + 1):(k*3 + 3)){
@@ -1363,7 +1350,7 @@ dev.off()
 
 
 ## BSSM fits for main ms
-pdf("../../../tex/Ecology/draft1/figures/real_fits_bssm_3D.pdf", height = 10, width = 8)
+pdf("../../../tex/Ecology/draft1/figures/Fig_6_real_fits_bssm_3D.pdf", height = 10, width = 8)
 par(mfrow = c(3, 2), oma = c(4, 4, 1, 3))
 for(j in 1:m){
     print(j)
