@@ -24,17 +24,13 @@ These files load or link to these files:
 
 Data files:
 
-+ **case_studies_data.csv** spawning stock biomass and recruitment data for the 
-six case studies with the following columns
-
-
-
++ **case_studies_data.csv** spawning stock biomass and recruitment data for 150 populations from which the six case studies are taken. Has the following columns
 
 | Column name | Data type | Description | Interpretation |
 | --- | --- | --- | --- |
-| ID | | | |
-| ComName | | | |
-| Year | | | |
-| SSB | | | |
-| Recruits | | | |
-| Region | | | |
+| ID | Categorical| Population ID | Shortened label for population|
+| ComName | Categorical | Common name in English| |
+| Year | Numeric | Cohort year | Year the recruits were spawned|
+| SSB | Numeric | Spawning stock biomass| Biomass of spawning adults in units of tonnes or thosands of tonnes|
+| Recruits | Numeric | Number of young fish| Number of young fish typically in thousands|
+| Region | Categorical|  Geographic region| Geographic region assigned in original papers|
