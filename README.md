@@ -24,7 +24,7 @@ These files load or link to these files:
 
 Data files:
 
-+ **case_studies_data.csv** spawning stock biomass and recruitment data for 150 populations from which the six case studies are taken. Has the following columns
++ **case_studies_data.csv** spawning stock biomass and recruitment data for 114 populations from which the six case studies are taken. Data were compiled in Marshall et al (2025) and Silvar-Viladomiu et al. (2023). Dataset has the following columns
 
 | Column name | Data type | Description | Interpretation |
 | --- | --- | --- | --- |
@@ -34,3 +34,8 @@ Data files:
 | SSB | Numeric | Spawning stock biomass| Biomass of spawning adults in units of tonnes or thosands of tonnes|
 | Recruits | Numeric | Number of young fish| Number of young fish typically in thousands|
 | Region | Categorical|  Geographic region| Geographic region assigned in original papers|
+
+**References**
+Marshall, R.C., Collie, J.S., Bell, R.J., Spencer, P.D., and Minto, C. (2025). Temporal patterns and regional comparisons of recruitment rates of united states fish stocks. *Fish and Fisheries* 26(1): 1–15.
+
+Silvar-Viladomiu, P., Minto, C., Lordan, C., Brophy, D., Bell, R., Collie, J., and Reid, D. (2023). Stochastic modelling and synthesis of dynamic fish recruitment productivity in the celtic seas ecoregion. *ICES Journal of Marine Science* 80(9): 2329–2341.
