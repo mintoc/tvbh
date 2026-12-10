@@ -36,6 +36,7 @@ Data files:
 | Region | Categorical|  Geographic region| Geographic region assigned in original papers|
 
 **References**
+
 Marshall, R.C., Collie, J.S., Bell, R.J., Spencer, P.D., and Minto, C. (2025). Temporal patterns and regional comparisons of recruitment rates of united states fish stocks. *Fish and Fisheries* 26(1): 1–15.
 
 Silvar-Viladomiu, P., Minto, C., Lordan, C., Brophy, D., Bell, R., Collie, J., and Reid, D. (2023). Stochastic modelling and synthesis of dynamic fish recruitment productivity in the celtic seas ecoregion. *ICES Journal of Marine Science* 80(9): 2329–2341.
