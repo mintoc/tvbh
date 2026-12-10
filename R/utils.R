@@ -1,8 +1,8 @@
-##----------------------------
-## Functions to fit
-## time-varying Beverton-Holt via Extended Kalman Filter, TMB, BSSM
+##---------------------------------------------
+## Functions to fit time-varying Beverton-Holt
+## via Extended Kalman Filter, TMB, BSSM
 ## CM: 23/4/2023 - original
-##----------------------------
+##---------------------------------------------
 library(TMB)
 
 ##----------
@@ -320,6 +320,16 @@ compile("bh_static.cpp")
 dyn.load(dynlib("bh_static"))
 
 
+## TMB RICKER CODE
+compile("ricker_static.cpp")
+dyn.load(dynlib("ricker_static"))
+
+compile("tvricker_qvary.cpp")
+dyn.load(dynlib("tvricker_qvary"))
+
+compile("tvricker_pvary.cpp")
+dyn.load(dynlib("tvricker_pvary"))
+
 ## function to calculate the deviance for bssm model fit
 get_deviance_bssm_mcmc <- function(model, fit, particles = 10){
     posterior <- fit$posterior
@@ -383,14 +393,3 @@ get_start <- function(s, r, ager, fec = 100, srmodel) {
     res <- c(q0 = q0, p0 = p0, alpha0 = alpha0, beta0 = beta0)
     return(res)
 }
-
-## TMB RICKER CODE
-compile("ricker_static.cpp")
-dyn.load(dynlib("ricker_static"))
-
-compile("tvricker_qvary.cpp")
-dyn.load(dynlib("tvricker_qvary"))
-
-compile("tvricker_pvary.cpp")
-dyn.load(dynlib("tvricker_pvary"))
-
