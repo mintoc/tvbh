@@ -208,17 +208,13 @@ dev.off()
 ##------------
 ## ESTIMATION
 ##------------
-## load in the estimation code for eKF and TMB
-source("utils.R")
-
-## BSSM code
+library(TMB)
 library(bssm)
 library(dplyr)
 library(diagis)
 
-## create shared library for BSSM fit 
-Rcpp::sourceCpp("ppm_bssm.cpp")
-pntrs <- create_xptrs()
+## load in the estimation code for eKF and TMB
+source("utils.R")
 
 ## containers for results
 m <- nrow(sim_df)

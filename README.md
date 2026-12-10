@@ -22,4 +22,19 @@ These files load or link to these files:
   - **tvricker_pvary.cpp** TMB p-varying Ricker model.
   - **ppm_bssm.cpp** - C++ code for fitting time-varying parameter Beverton-Holt and Ricker models in the R package bssm.
 
-Data files
+Data files:
+
++ **case_studies_data.csv** spawning stock biomass and recruitment data for the 
+six case studies with the following columns
+
+
+
+
+| Column name | Data type | Description | Interpretation |
+| --- | --- | --- | --- |
+| ID | | | |
+| ComName | | | |
+| Year | | | |
+| SSB | | | |
+| Recruits | | | |
+| Region | | | |
