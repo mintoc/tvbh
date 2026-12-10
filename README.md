@@ -22,11 +22,6 @@ These files load or link to these files:
   - **tvricker_pvary.cpp** TMB p-varying Ricker model.
   - **ppm_bssm.cpp** - C++ code for fitting time-varying parameter Beverton-Holt and Ricker models in the R package bssm.
 
-Outputted files
-+ **inference_01_04_2026.RData** - simulation results from running **0_simulations_run.R**.
-+ **timeseries_fits_02_04_2026.RData** - case study results from running **2_case_studies.R**.
-
-
 Data files:
 
 + **case_studies_data.csv** spawning stock biomass and recruitment data for 114 populations from which the six case studies are taken. Data were compiled in Marshall et al (2025) and Silvar-Viladomiu et al. (2023). Dataset has the following columns
@@ -39,6 +34,11 @@ Data files:
 | SSB | Numeric | Spawning stock biomass| Biomass of spawning adults in units of tonnes or thosands of tonnes|
 | Recruits | Numeric | Number of young fish| Number of young fish typically in thousands|
 | Region | Categorical|  Geographic region| Geographic region assigned in original papers|
+
+Outputted files:
++ **inference_01_04_2026.RData** - simulation results from running **0_simulations_run.R**.
++ **timeseries_fits_02_04_2026.RData** - case study results from running **2_case_studies.R**.
+
 
 **References**
 
