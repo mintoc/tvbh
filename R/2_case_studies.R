@@ -55,10 +55,8 @@ max(ts_length)
 ## used this to select three stocks per contrast
 quantile(contrast_df$contrast, p = c(0.1, 0.5, 0.9))
 
-## chosen stocks to fit
-stocks2fit_df <- read.csv("../../../data/choose_stocks.csv")
-
-stocks2fit <- stocks2fit_df$stockid
+## chosen stocks to fit on basis of low, mid and high contrast
+stocks2fit <- c("GRN_ROK_CC", "ARR_FLO_GOA", "WHT_HAK_NE", "BLK_ROK_CC", "cod.27.7a", "ACD_RED_NE")
 
 timeseries <- subset(timeseries, ID %in% stocks2fit)
 
