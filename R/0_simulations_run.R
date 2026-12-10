@@ -249,6 +249,7 @@ time0 <- Sys.time()
 prior_sd <- 1
 ## variance of proposal distribution
 S_diag <- 0.1
+
 for(j in 1:m){
     set.seed(j)
     print(j)
