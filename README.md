@@ -7,11 +7,13 @@ Minto, C., Bell, R.J., Silvar-Viladomiu, P., Batts, L., Marshall, R.C., Spencer,
 
 Main files to run the analyses are:
 
-+ **0_simulations_run.R** - runs the simulations
-+ **1_simulations_analyze.R** - analyzes the simulations
-+ **2_case_studies.R** - runs and analyzes the case studies
++ **0_simulations_run.R** - R code to run the simulations.
++ **1_simulations_analyze.R** - R code to analyze the simulations.
++ **2_case_studies.R** - R code to run and analyze the case studies.
 
 These files load or link to these files:
 
-+ **utils.R** - code for: extended Kalman filter, smoother, R code to compile TMB models, deviance and DIC calculations for bssm, and obtain starting values for a fit.
++ **utils.R** - R code to: implement extended Kalman filter, smoother, compile TMB models, calculate deviance and DIC for bssm, and obtain starting values for a fit. This file compiles the following C++ code
+  - **bh_static.cpp** TMB static parameter lognormal Beverton-Holt model.
 + **ppm_bssm.cpp** - C++ code for fitting time-varying parameter Beverton-Holt and Ricker models in the R package bssm.
++ 

@@ -881,6 +881,3 @@ plot(1, type = "n", axes = F, ann = F)
 ##Arrows(0.5, .85, 0.65, .85, arr.type = "triangle", arr.length = 0.2)
 Arrows(0.5, 1.25, 0.65, 1.25, arr.type = "triangle", arr.length = 0.2)
 dev.off()
-
-
-

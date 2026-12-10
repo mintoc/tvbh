@@ -132,68 +132,11 @@ my_ks <- function(mod, at, Pt, Pttm1){
 ##----------
 ## TMB CODE
 ##----------
-compile("tvbh.cpp")
-dyn.load(dynlib("tvbh"))
+## static version
+compile("bh_static.cpp")
+dyn.load(dynlib("bh_static"))
 
-fit_bh_tv <- function(data, fec, tau){
-    s <- data$SSB
-    r <- data$Recruits
-    year <- data$Year
-    n <- length(year)
-    starts <- get_start(data, fec = fec, tau = tau)
-    ##
-    obj <- MakeADFun(
-        data = list(ssb = s,
-                    y = log(r),
-                    tau = tau,
-                    fec = fec),
-        parameters = list(
-            lnq = rep(starts["lnq0"], n),
-            lnsdq = log(starts["sd0"]),
-            lnp = rep(starts["lnp0"], n),
-            lnsdp = log(starts["sd0"]),
-            lnsde = log(starts["sd0"])
-        ),
-        random = c("lnq", "lnp"),
-        DLL = "tvbh",
-        silent = TRUE)
-    ##
-    opt <- try(  
-        optim(par = obj$par,
-              fn = obj$fn,
-              gr = obj$gr,
-              method = "BFGS",
-              hessian = TRUE),
-        silent = TRUE)
-    if(class(opt) != "try-error"){
-        rep <- sdreport(obj)
-        srep <- summary(rep)
-        rm(rep)
-        lnq <- as.data.frame(srep[rownames(srep) == "lnq", ])
-        names(lnq)[names(lnq) == "Std. Error"] <- "SE"
-        names(lnq)[names(lnq) == "Estimate"] <- "est"
-        qhat <- data.frame(qhat_tmb = exp(lnq$est))
-        qhat$qlwr_tmb <- exp(lnq$est - 2 * lnq$SE)
-        qhat$qupr_tmb <- exp(lnq$est + 2 * lnq$SE)
-        qhat$year <- year
-        ##
-        lnp <- as.data.frame(srep[rownames(srep) == "lnp", ])
-        names(lnp)[names(lnp) == "Std. Error"] <- "SE"
-        names(lnp)[names(lnp) == "Estimate"] <- "est"
-        phat <- data.frame(phat_tmb = exp(lnp$est))
-        phat$plwr_tmb <- exp(lnp$est - 2 * lnp$SE)
-        phat$pupr_tmb <- exp(lnp$est + 2 * lnp$SE)
-        phat$year <- year
-    }else{
-        qhat <- data.frame(qhat_tmb = NA_real_, qlwr_tmb = NA_real_, qupr_tmb = NA_real_, year = year)
-        phat <- data.frame(phat_tmb = NA_real_, plwr_tmb = NA_real_, pupr_tmb = NA_real_, year = year)
-        opt <- NA_real_
-        srep <- NA_real_
-    }
-    return(list(opt = opt, qhat = qhat, phat = phat, srep = srep))
-}
-
-## q-varying only version
+## q-varying version
 compile("tvbh_qvary.cpp")
 dyn.load(dynlib("tvbh_qvary"))
 
@@ -314,10 +257,6 @@ fit_bh_tv_p_only <- function(data, fec, tau){
     }
     return(list(opt = opt, qhat = qhat, phat = phat, srep = srep))
 }
-
-## static version
-compile("bh_static.cpp")
-dyn.load(dynlib("bh_static"))
 
 
 ## TMB RICKER CODE
