@@ -65,17 +65,14 @@ timeseries <- subset(timeseries, ID %in% stocks2fit)
 ##------------
 ## ESTIMATION 
 ##------------
-## load in the estimation code for eKF and TMB
-source("utils.R")
-
-## BSSM code
 library(bssm)
 library(dplyr)
 library(diagis)
+library(TMB)
 
-## create shared library for BSSM fit 
-Rcpp::sourceCpp("ppm_bssm.cpp")
-pntrs <- create_xptrs()
+## load in the estimation code for eKF, TMB and BSSM
+source("utils.R")
+
 ## for confidence intervals
 beta <- matrix(c(1, 0, 1, -2, 1, 2), nr = 2)
 
