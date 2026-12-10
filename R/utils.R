@@ -258,7 +258,6 @@ fit_bh_tv_p_only <- function(data, fec, tau){
     return(list(opt = opt, qhat = qhat, phat = phat, srep = srep))
 }
 
-
 ## TMB RICKER CODE
 compile("ricker_static.cpp")
 dyn.load(dynlib("ricker_static"))
@@ -269,8 +268,15 @@ dyn.load(dynlib("tvricker_qvary"))
 compile("tvricker_pvary.cpp")
 dyn.load(dynlib("tvricker_pvary"))
 
+## BSSM code
+## create shared library for BSSM fit 
+Rcpp::sourceCpp("ppm_bssm.cpp")
+pntrs <- create_xptrs()
+
+## additional functions
 ## function to calculate the deviance for bssm model fit
 get_deviance_bssm_mcmc <- function(model, fit, particles = 10){
+    ## calculate deviance for bssm models run
     posterior <- fit$posterior
     theta <- fit$theta
     ll <- sapply(1:nrow(theta), function(z){
@@ -282,6 +288,7 @@ get_deviance_bssm_mcmc <- function(model, fit, particles = 10){
 }
 
 DIC <- function(fit, prior){
+    ## calculate DIC for bssm models run
     ## extract the marginal log likelihood
     log_posterior <- fit$posterior
     ## extract the prior
@@ -301,7 +308,8 @@ DIC <- function(fit, prior){
 }
 
 get_start <- function(s, r, ager, fec = 100, srmodel) {
-    ## starting parameters
+    ## starting parameters for Beverton-Holt or Ricker models
+    ## in terms of typical parameterisations and q and p
     if(srmodel == "bevholt"){
         ## glm fit
         fit <- glm(I(r/s) ~ s, family = Gamma)

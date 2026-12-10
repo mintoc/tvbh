@@ -14,6 +14,12 @@ Main files to run the analyses are:
 These files load or link to these files:
 
 + **utils.R** - R code to: implement extended Kalman filter, smoother, compile TMB models, calculate deviance and DIC for bssm, and obtain starting values for a fit. This file compiles the following C++ code
-  - **bh_static.cpp** TMB static parameter lognormal Beverton-Holt model.
-+ **ppm_bssm.cpp** - C++ code for fitting time-varying parameter Beverton-Holt and Ricker models in the R package bssm.
-+ 
+  - **bh_static.cpp** TMB static parameter Beverton-Holt model.
+  - **tvbh_qvary.cpp** TMB q-varying Beverton-Holt model.
+  - **tvbh_pvary.cpp** TMB p-varying Beverton-Holt model.
+  - **ricker_static.cpp** TMB static parameter Ricker model.
+  - **tvricker_qvary.cpp** TMB q-varying Ricker model.
+  - **tvricker_pvary.cpp** TMB p-varying Ricker model.
+  - **ppm_bssm.cpp** - C++ code for fitting time-varying parameter Beverton-Holt and Ricker models in the R package bssm.
+
+Data files
